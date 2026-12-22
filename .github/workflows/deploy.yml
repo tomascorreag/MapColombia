@@ -40,7 +40,9 @@ jobs:
 
   # Runs beside the build; a failure here blocks the deploy.
   test:
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest is 26.04, which the locked Playwright (1.60) has no
+    # Chromium for. 26.04 needs Playwright >= 1.61.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: read
