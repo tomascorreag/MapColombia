@@ -12,7 +12,7 @@
 //   node scripts/with-dev.mjs node scripts/probe-deforestation.mjs [tier=low] [dsf=1] [cpu=4]
 // cpu=N applies CDP Emulation.setCPUThrottlingRate (N× slower main thread). The
 // GPU cannot be throttled — read the gpu numbers as relative, desktop-class.
-import { chromium } from 'playwright';
+import { chromium } from './browser.mjs';
 
 const argv = process.argv.slice(2);
 const arg = (k, d) => argv.find((a) => a.startsWith(k + '='))?.split('=')[1] ?? d;

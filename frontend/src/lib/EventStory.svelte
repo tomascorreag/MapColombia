@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { EventAnnotation } from './data';
   import { t, ui } from './i18n.svelte';
+  import { modal } from './modal';
 
   let { annotation, onclose }: { annotation: EventAnnotation; onclose: () => void } =
     $props();
@@ -29,6 +30,7 @@
 >
   <div
     class="ficha card"
+    use:modal
     role="dialog"
     aria-modal="true"
     tabindex="-1"

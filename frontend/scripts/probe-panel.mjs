@@ -1,7 +1,7 @@
 // One-off verification probe for the narrative detail panel: enter the
 // archive, scrub late so scars cover the country, click a grid of points
 // until the panel opens, and dump its text in ES and EN. Not part of CI.
-import { chromium } from 'playwright';
+import { chromium } from './browser.mjs';
 
 const BASE = process.env.SMOKE_URL ?? 'http://localhost:5199';
 const browser = await chromium.launch();

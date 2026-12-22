@@ -2,7 +2,7 @@
 // (software rasterizer), a stand-in for the weakest hardware we target.
 // Headed numbers (probe-fps.mjs) remain the real-GPU reference; treat these
 // as RELATIVE before/after signals, not absolute fps promises.
-import { chromium } from 'playwright';
+import { chromium } from './browser.mjs';
 
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });

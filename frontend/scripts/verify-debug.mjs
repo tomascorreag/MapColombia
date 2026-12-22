@@ -1,6 +1,6 @@
 // One-off verification for the debug panel, year-progress readout, and
 // multi-massacre tooltip. Run with the dev server on :5199.
-import { chromium } from 'playwright';
+import { chromium } from './browser.mjs';
 
 const BASE = process.env.SMOKE_URL ?? 'http://localhost:5199';
 const errors = [];

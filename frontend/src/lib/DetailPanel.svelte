@@ -4,7 +4,7 @@
   import { app } from './state.svelte';
   import { t, ui, modalityName } from './i18n.svelte';
   import { MODALITY_COLORS } from './colors';
-  import { formatMonthYearInline } from './memoria';
+  import { formatMonthYearInline, EPOCH_MS, DAY_MS } from './memoria';
   import { narrativeOf, portraitAddsInfo } from './narrative';
 
   let {
@@ -116,8 +116,15 @@
     ...new Set(app.selected.map((gi) => violence.meta.modalities[violence.modOf[gi]].dataset_name)),
   ]);
 
+  // "cases through {month}": the timeline runs to Dec 31 of the last year, past
+  // the registry's cut, and the header must not claim months the source has not
+  // published
+  const cutDay = $derived((Date.parse(violence.meta.source.corte) - EPOCH_MS) / DAY_MS);
+  const throughDay = $derived(Math.min(app.selectedDay ?? 0, cutDay));
+
   function close() {
     app.selected = [];
+    app.selectedTotal = 0;
     app.selectedDay = null;
   }
 
@@ -134,9 +141,12 @@
   <aside class="ficha rise detail" data-detail-panel bind:this={panelEl}>
     <div class="head">
       <div class="title">
-        {formatInt(cards.length, ui.lang)}
-        {t(cards.length === 1 ? 'cases_through_one' : 'cases_through')}
-        {formatMonthYearInline(app.selectedDay ?? 0, ui.lang)}
+        {formatInt(app.selectedTotal, ui.lang)}
+        {t(app.selectedTotal === 1 ? 'cases_through_one' : 'cases_through')}
+        {formatMonthYearInline(throughDay, ui.lang)}
+        {#if app.selectedTotal > cards.length}
+          <span class="shown mono dim">{t('showing_newest')} {formatInt(cards.length, ui.lang)}</span>
+        {/if}
       </div>
       <button class="close mono" onclick={close} aria-label={t('close')}>✕</button>
     </div>
@@ -236,6 +246,13 @@
     font-size: 18px;
     font-weight: 600;
     line-height: 1.15;
+  }
+
+  .shown {
+    display: block;
+    margin-top: 4px;
+    font-size: 10px;
+    font-weight: 400;
   }
 
   .close {

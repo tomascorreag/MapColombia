@@ -16,6 +16,9 @@ export interface Hover {
   rows: TooltipRow[];
 }
 
+/** first loss year of the Hansen window; the timeline opens at its start, i.e. one below */
+export const DEF_FIRST_YEAR = 2001;
+
 export const MODALITY_CODES = ['MA', 'AS', 'DF', 'SE', 'RU', 'MI', 'VS', 'AT', 'AP', 'AB', 'DB'];
 
 function allOn(): Record<string, boolean> {
@@ -42,6 +45,9 @@ class AppState {
   // empty = panel closed. Small, low-frequency state — safe to be deeply
   // reactive, unlike the $state.raw artifacts written every animation frame.
   selected = $state<number[]>([]);
+  // How many events were under that click. `selected` is capped (P.clickDepth),
+  // and the panel header must state the real count, not the cap.
+  selectedTotal = $state(0);
   // Timeline position (mday) at the moment `selected` was pinned. A snapshot,
   // not a live read: mday keeps animating during playback while the pinned set
   // does not grow, so the panel header must assert "hasta {month}" about the
@@ -54,6 +60,9 @@ class AppState {
   // The CNMH IdCaso whose "Read more…" annotation modal is open (null = none).
   // Read together with overlay === 'story'.
   storyId = $state<number | null>(null);
+  // The visitor has used the timeline (play or scrub): drops the play button's
+  // pulse and hint, and cancels an autoplay still waiting on the veil fade.
+  interacted = $state(false);
   // One-time "press play" microcopy hint, armed when the first-visit welcome
   // modal closes and dropped forever on the first timeline interaction.
   playHint = $state(false);
@@ -68,12 +77,20 @@ class AppState {
   // playhead; playback advances it by fractions of a year per frame. `defYear`
   // is the integer year derived from it for the discrete panels/readouts —
   // hectare figures are annual and never interpolated, only the visuals are.
+  // A position marks elapsed time, like the raster's threshold: 2010 = the END of
+  // 2010, 2010.4 = 40% into 2011, 2000 = nothing lost yet.
   defPos = $state(2025);
   // $derived, not a getter: a getter re-reads defPos, so every defYear consumer
   // (readout sums, sparkline, year labels) would re-run on each playback frame;
-  // a derived only propagates when the floored value actually changes.
-  defYear = $derived(Math.floor(this.defPos));
+  // a derived only propagates when the rounded value actually changes.
+  // ceil, not floor: between 2010 and 2011 the map is burning 2011's loss, so the
+  // label must say 2011. Floored, every year was announced a year late and 2025
+  // was on screen for a single frame before the loop.
+  defYear = $derived(Math.max(DEF_FIRST_YEAR, Math.ceil(this.defPos)));
   defMuni = $state<number | null>(null);
+  // a tile of the loss raster failed to download: the legend says so, because the
+  // map without it reads as "no loss here"
+  defTilesFailed = $state(false);
   // Unified spotlight selector for the loss raster. A legend lens sets {dim, code}
   // on hover; MapView maps it to the LossRasterLayer's spotDim/spotCode uniforms,
   // which light that one code (driver / ag-kind / legality / coca) across the loss

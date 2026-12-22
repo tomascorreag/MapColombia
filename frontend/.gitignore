@@ -29,3 +29,4 @@ public/data/
 # smoke-test / perf-probe screenshots
 scripts/shot-*.png
 scripts/probe-*.png
+scripts/vp-*.png

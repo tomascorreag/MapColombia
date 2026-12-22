@@ -45,14 +45,16 @@
     app.defMuni = null;
   }
   function onKey(e: KeyboardEvent) {
-    if (e.key === 'Escape') close();
+    // a modal owns Escape while open (same rule as DetailPanel)
+    if (e.key === 'Escape' && app.overlay === null) close();
   }
 </script>
 
 <svelte:window onkeydown={onKey} />
 
 {#if sel != null}
-  <aside class="readout ficha" aria-live="polite">
+  <!-- announced when it opens or the year is scrubbed, not on every playback year -->
+  <aside class="readout ficha" aria-live={app.playing ? 'off' : 'polite'}>
     <button class="x mono" onclick={close} aria-label={t('close')}>✕</button>
     <span class="eyebrow">{munis.depts[sel]}</span>
     <h3>{munis.names[sel]}</h3>

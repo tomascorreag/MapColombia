@@ -6,13 +6,16 @@
 // detail panel / readout / footer / attribution), and any control row whose
 // content overflows its box. Screenshots go to $SHOT_DIR (default scripts/).
 //   node scripts/with-dev.mjs node scripts/probe-viewports.mjs [only=landing|violence|deforestation]
-import { chromium } from 'playwright';
+import { chromium } from './browser.mjs';
 import { mkdirSync } from 'node:fs';
 
 const BASE = process.env.SMOKE_URL ?? 'http://localhost:5199';
 const SHOT_DIR = process.env.SHOT_DIR ?? 'scripts';
 mkdirSync(SHOT_DIR, { recursive: true });
-const only = process.argv.slice(2).find((a) => a.startsWith('only='))?.slice(5);
+const arg = (k) => process.argv.slice(2).find((a) => a.startsWith(`${k}=`))?.slice(k.length + 1);
+const only = arg('only');
+// `vp=phone,laptop` — a subset, so several processes can split the matrix
+const vps = arg('vp')?.split(',');
 
 const VIEWPORTS = [
   { name: 'desktop', width: 1500, height: 900 },
@@ -23,7 +26,7 @@ const VIEWPORTS = [
   { name: 'phone', width: 390, height: 844, touch: true, mobile: true },
   { name: 'phone-landscape', width: 844, height: 390, touch: true, mobile: true },
   { name: 'phone-small', width: 360, height: 640, touch: true, mobile: true },
-];
+].filter((v) => !vps || vps.includes(v.name));
 
 const PAGES = [
   { name: 'landing', url: '/' },
@@ -73,7 +76,9 @@ for (const vp of VIEWPORTS) {
     };
     if (pg.name !== 'landing') {
       // first visit: welcome modal - check it fits, then enter
-      const card = await page.locator('.backdrop .card').boundingBox().catch(() => null);
+      // (count first: boundingBox() on an absent modal waits out the 90 s timeout)
+      const cardEl = page.locator('.backdrop .card');
+      const card = (await cardEl.count()) ? await cardEl.boundingBox() : null;
       if (card) {
         const fits = card.y >= 0 && card.y + card.height <= vp.height && card.x >= 0 && card.x + card.width <= vp.width;
         if (!fits) report(vp.name, pg.name, `welcome card leaves viewport ${JSON.stringify(card)}`);

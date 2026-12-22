@@ -24,7 +24,7 @@
     Election,
     DeforestationData,
   } from './data';
-  import { formatDay, formatInt } from './data';
+  import { formatDay, formatDayShort, formatInt } from './data';
   import { MODALITY_COLORS, hexToRgb } from './colors';
   import { COLOR_BUCKET_DAYS, yearProgress } from './memoria';
   import { app, type Hover } from './state.svelte';
@@ -48,6 +48,7 @@
     stacked = false,
     chrome = null,
     onready,
+    onfail,
   }: {
     violence?: ViolenceData | null;
     elections?: ElectionsData | null;
@@ -60,11 +61,23 @@
     chrome?: { top: number; bottom: number } | null;
     /** fires once, when the basemap and this page's layers are drawn (see below) */
     onready?: () => void;
+    /** fires instead when the map cannot be created at all (no WebGL) */
+    onfail?: () => void;
   } = $props();
 
   // Dev/MVP basemap: CARTO dark matter (attribution required). The production
   // plan (docs/stack-decision.md) is self-hosted PMTiles on R2.
   const STYLE = 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json';
+  // The basemap is context; the archive is the data. Every data layer waits on the
+  // map's 'load', which never fires without a style, so an unreachable basemap
+  // host used to mean an empty map. After an error, or this long without an
+  // answer, the map carries on over a plain ground.
+  const STYLE_TIMEOUT_MS = 8000;
+  const BLANK_STYLE: maplibregl.StyleSpecification = {
+    version: 8,
+    sources: {},
+    layers: [{ id: 'ground', type: 'background', paint: { 'background-color': '#0b0d11' } }],
+  };
 
   let container: HTMLDivElement;
   let map: maplibregl.Map | null = null;
@@ -262,7 +275,7 @@
     } else {
       rows.push({ label: t('responsible'), value: responsible(violence, gi) });
     }
-    rows.push({ label: t('record'), value: `N.º ${violence.id[gi]}` });
+    rows.push({ label: t('record'), value: `${t('record_no')} ${violence.id[gi]}` });
     return { x, y, accent: MODALITY_COLORS[m.code], title: modalityName(m.code), rows };
   }
 
@@ -390,8 +403,8 @@
     const v = violence;
     const MAX_ROWS = 6;
     const rows = idxs.slice(0, MAX_ROWS).map((gi) => ({
-      label: formatDay(v.day[gi], ui.lang) ?? String(v.year[gi]),
-      value: `${modalityName(v.meta.modalities[v.modOf[gi]].code)} · ${muniLabel(v.muni[gi])} · ${formatInt(v.victims[gi], ui.lang)} ${t('victims').toLowerCase()}`,
+      label: formatDayShort(v.day[gi], ui.lang) ?? String(v.year[gi]),
+      value: `${modalityName(v.meta.modalities[v.modOf[gi]].code)} · ${muniLabel(v.muni[gi])} · ${formatInt(v.victims[gi], ui.lang)} ${t(v.victims[gi] === 1 ? 'victims_one' : 'victims').toLowerCase()}`,
     }));
     if (idxs.length > MAX_ROWS) {
       rows.push({
@@ -411,16 +424,19 @@
   // click: pin every event under the click in the detail panel (newest first,
   // capped by the tier's clickDepth so the panel stays bounded)
   function memoriaClickAt(x: number, y: number) {
-    const idxs = gatherEventsAt(x, y).slice(0, P.clickDepth);
+    const all = gatherEventsAt(x, y);
+    const idxs = all.slice(0, P.clickDepth);
     if (idxs.length === 0) {
       // empty map: deselect (same as the panel's close button). Drags never
       // reach here — onClick drops presses that travelled > 4 px.
       app.selected = [];
+      app.selectedTotal = 0;
       app.selectedDay = null;
       return;
     }
     app.hover = null;
     app.selected = idxs;
+    app.selectedTotal = all.length;
     app.selectedDay = app.mday; // snapshot for the panel's "hasta {month}" header
   }
 
@@ -744,10 +760,9 @@
     };
   }
   function defMuniClickAt(x: number, y: number) {
-    const i = defMuniAt(x, y);
-    if (i == null) return;
     app.hover = null;
-    app.defMuni = i;
+    // null on sea or a neighbouring country: deselects, like the violence map
+    app.defMuni = defMuniAt(x, y);
   }
 
   // Stable getTileData per PMTiles handle: deck.gl refetches every tile when the
@@ -823,6 +838,11 @@
       // keeps still-referenced parents loaded), so the texture is already independent.
       onTileUnload: (tile: { data: ImageBitmap | null }) => {
         if (tile.data && typeof tile.data.close === 'function') tile.data.close();
+      },
+      onTileError: (err: Error) => {
+        if (err?.name === 'AbortError') return; // panned away before it arrived
+        console.error(err);
+        app.defTilesFailed = true;
       },
       renderSubLayers: (props: Record<string, unknown>) => {
         const tile = props.tile as { boundingBox: [[number, number], [number, number]] };
@@ -1111,15 +1131,37 @@
   }
 
   onMount(() => {
-    map = new maplibregl.Map({
-      container,
-      style: STYLE,
-      center: [-73.6, 4.4],
-      zoom: 5.1,
-      minZoom: 3.8,
-      maxZoom: 13,
-      attributionControl: { compact: true },
-      pixelRatio: dprCap,
+    try {
+      map = new maplibregl.Map({
+        container,
+        style: STYLE,
+        center: [-73.6, 4.4],
+        zoom: 5.1,
+        minZoom: 3.8,
+        maxZoom: 13,
+        attributionControl: { compact: true },
+        pixelRatio: dprCap,
+      });
+    } catch (err) {
+      console.error(err);
+      onfail?.();
+      return;
+    }
+    let styled = false;
+    const useBlankStyle = () => {
+      if (styled) return;
+      styled = true;
+      console.warn('basemap style unavailable, continuing without it');
+      map?.setStyle(BLANK_STYLE, { diff: false });
+    };
+    const styleTimer = setTimeout(useBlankStyle, STYLE_TIMEOUT_MS);
+    map.once('style.load', () => {
+      styled = true;
+      clearTimeout(styleTimer);
+    });
+    map.on('error', (e) => {
+      if (styled) console.error(e.error); // what MapLibre does with no listener
+      else useBlankStyle();
     });
     map.dragRotate.disable();
     map.touchZoomRotate.disableRotation();
@@ -1128,6 +1170,11 @@
     map.addControl(overlay as unknown as maplibregl.IControl);
     map.on('load', () => {
       mapReady = true;
+    });
+    // wheel zoom and flyTo move the map under a still cursor: the card would keep
+    // describing what used to be there
+    map.on('movestart', () => {
+      if (picksOnCpu()) app.hover = null;
     });
 
     // Track the cursor in deck pick coords independently of deck's onHover (which
@@ -1168,12 +1215,17 @@
       // and resurrect the card beside the freshly opened panel
       cancelAnimationFrame(hoverRaf);
       hoverRaf = 0;
+      // and a press may be a drag, which would leave the card behind
+      if (picksOnCpu()) app.hover = null;
     };
     const onClick = (e: MouseEvent) => {
       if (!picksOnCpu() || !downAt) return;
       const moved = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y);
       downAt = null;
       if (moved > 4) return;
+      // no re-pick until the pointer moves again: during playback it would
+      // bring the card straight back, beside the panel this click opens
+      lastPointer = null;
       const r = container.getBoundingClientRect();
       if (app.tab === 'memoria') memoriaClickAt(e.clientX - r.left, e.clientY - r.top);
       else defMuniClickAt(e.clientX - r.left, e.clientY - r.top);
@@ -1184,6 +1236,7 @@
     container.addEventListener('click', onClick);
 
     return () => {
+      clearTimeout(styleTimer);
       cancelAnimationFrame(hoverRaf);
       container.removeEventListener('pointermove', onPointerMove);
       container.removeEventListener('pointerleave', onPointerLeave);
@@ -1224,6 +1277,7 @@
   // Framing only — no data is derived. Runs once per layout switch
   // (mapReady / stacked), never on legend or panel toggles: after the first
   // frame the view is the user's.
+  const STACKED_MIN_ZOOM = 3;
   const mainlandBounds = $derived.by((): [[number, number], [number, number]] => {
     let w = 180;
     let s = 90;
@@ -1249,8 +1303,23 @@
   $effect(() => {
     if (!mapReady || !map || !stacked) return;
     const c = untrack(() => chrome);
-    map.fitBounds(mainlandBounds, {
-      padding: { top: (c?.top ?? 120) + 8, bottom: c?.bottom ?? 200, left: 8, right: 8 },
+    const top = (c?.top ?? 120) + 8;
+    const bottom = c?.bottom ?? 200;
+    // The gap on a phone is ~120-220px and Colombia at the desktop floor (3.8) is
+    // ~350px tall, so the floor drops here. fitBounds places the centre for the zoom
+    // it WANTED; when the floor still clamps it (phones in landscape) the country
+    // landed under the header, so that case is centred on the gap explicitly.
+    map.setMinZoom(STACKED_MIN_ZOOM);
+    const fit = map.cameraForBounds(mainlandBounds, { padding: { top, bottom, left: 8, right: 8 } });
+    if (fit?.zoom !== undefined && fit.zoom > STACKED_MIN_ZOOM) {
+      map.jumpTo(fit);
+      return;
+    }
+    const [[w, s], [e, n]] = mainlandBounds;
+    map.easeTo({
+      center: [(w + e) / 2, (s + n) / 2],
+      zoom: STACKED_MIN_ZOOM,
+      offset: [0, (top - bottom) / 2],
       animate: false,
     });
   });
@@ -1337,6 +1406,14 @@
     if (app.playing && app.tab === 'memoria' && lastPointer) {
       memoriaPickAt(lastPointer.x, lastPointer.y);
     }
+  });
+  // same for the deforestation card, whose figures are the scrubbed year's
+  $effect(() => {
+    void app.defYear;
+    if (app.tab !== 'deforestation') return;
+    untrack(() => {
+      if (app.hover && lastPointer) defMuniHoverAt(lastPointer.x, lastPointer.y);
+    });
   });
 </script>
 

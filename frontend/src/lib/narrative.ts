@@ -322,6 +322,9 @@ function abTail(violence: ViolenceData, gi: number, lang: Lang): string {
   return s;
 }
 
+/** final period, unless the sentence already ends in one ("… en Bogotá D.C.") */
+const stop = (sent: string) => (sent.endsWith('.') ? sent : `${sent}.`);
+
 /**
  * One prose sentence for event `gi`, e.g. ES: "El 3 de mayo de 1958 un hombre
  * civil murió asesinado por el bandolerismo (presunto) en Mariquita, Tolima."
@@ -377,7 +380,7 @@ export function narrativeOf(
           : `; alleged perpetrator: ${perp}`
         : noPerpTail;
     }
-    return sent + '.';
+    return stop(sent);
   }
 
   const s = n === 1 ? singleSubject(details, gi) : multiSubject(n, details, gi);
@@ -387,13 +390,13 @@ export function narrativeOf(
     if (perp) sent += ` por ${perp} (presunto)`;
     if (place) sent += ` ${place}`;
     if (!perp) sent += noPerpTail;
-    return sent + '.';
+    return stop(sent);
   }
   let sent = `${date}, ${s.en} ${vp.en}`;
   if (perp) sent += `, allegedly by ${perp}`;
   if (place) sent += perp ? `, ${place}` : ` ${place}`;
   if (!perp) sent += noPerpTail;
-  return sent + '.';
+  return stop(sent);
 }
 
 /**

@@ -2,9 +2,9 @@
 // Gate = console/page error count (catches a failed custom-shader compile in
 // LossRasterLayer). Also checks the artifacts load 200 and the violence view
 // still opens at the bare URL. Screenshots are for human inspection.
-import { chromium } from 'playwright';
+import { chromium } from './browser.mjs';
 
-const BASE = process.env.SMOKE_URL ?? 'http://localhost:5173';
+const BASE = process.env.SMOKE_URL ?? 'http://localhost:5199';
 const errors = [];
 const bad = [];
 

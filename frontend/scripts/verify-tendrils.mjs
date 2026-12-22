@@ -1,6 +1,6 @@
 // Capture the memoria tab with the baked-in defaults + second tendril field:
 // national view fresh-wound moment, and a regional zoom into Urabá/Antioquia.
-import { chromium } from 'playwright';
+import { chromium } from './browser.mjs';
 
 const BASE = process.env.SMOKE_URL ?? 'http://localhost:5199';
 const errors = [];

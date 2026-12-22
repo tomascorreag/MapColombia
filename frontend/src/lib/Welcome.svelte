@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t, ui, toggleLang } from './i18n.svelte';
+  import { modal } from './modal';
 
   // 'violence' (default) or 'deforestation' — each archive gets its own title,
   // framing paragraph, and how-to bullets; the dignity line is violence-only
@@ -26,6 +27,7 @@
 >
   <div
     class="ficha card"
+    use:modal
     role="dialog"
     aria-modal="true"
     tabindex="-1"

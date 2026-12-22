@@ -5,7 +5,7 @@
 //   node scripts/with-dev.mjs node scripts/probe-def-cpuprofile.mjs [tier=low] [zoom=1]
 // Note: the vite dev server serves deck/luma's `development` builds (extra debug
 // bookkeeping such as Buffer._setDebugData); production is somewhat leaner.
-import { chromium } from 'playwright';
+import { chromium } from './browser.mjs';
 const argv = process.argv.slice(2);
 const arg = (k, d) => argv.find((a) => a.startsWith(k + '='))?.split('=')[1] ?? d;
 const tier = arg('tier', 'low');

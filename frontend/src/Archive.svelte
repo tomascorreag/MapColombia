@@ -15,7 +15,7 @@
     loadJson,
     loadDeforestation,
   } from './lib/data';
-  import { app } from './lib/state.svelte';
+  import { app, DEF_FIRST_YEAR } from './lib/state.svelte';
   import { t, ui, toggleLang } from './lib/i18n.svelte';
   import MapView from './lib/MapView.svelte';
   import TimeBar from './lib/TimeBar.svelte';
@@ -55,7 +55,9 @@
   let elections = $state.raw<ElectionsData | null>(null);
   let munis = $state.raw<Munis | null>(null);
   let shapes = $state.raw<MuniShapes | null>(null);
-  let error = $state<string | null>(null);
+  let error = $state<string | null>(null); // a data download failed: its message
+  let noMap = $state(false); // MapLibre could not get a WebGL context
+  const failed = $derived(noMap || error !== null);
 
   // Which archive this page shows. Fixed for the page's lifetime (switching is a
   // full navigation), so it is read from the URL, not passed as a reactive prop.
@@ -73,9 +75,9 @@
 
   if (isDeforestation) {
     app.tab = 'deforestation';
-    // open at the start of the Hansen window; auto-play starts in reveal()
-    // (this view has no blocking welcome modal)
-    app.defPos = 2001;
+    // open at the start of the Hansen window (nothing lost yet); auto-play starts
+    // in reveal() (this view has no blocking welcome modal)
+    app.defPos = DEF_FIRST_YEAR - 1;
   }
 
   // Loading veil: black, from first paint until the data is in AND MapView
@@ -94,7 +96,11 @@
     // first years igniting) elapses half-hidden. The first violence visit
     // instead starts playback from closeWelcome().
     const autoplay = isDeforestation || (section === 'violence' && !firstVisit);
-    if (autoplay) setTimeout(() => (app.playing = true), introFade ? VEIL_FADE_MS : 0);
+    // ... unless the visitor grabbed the timeline during the fade
+    if (autoplay)
+      setTimeout(() => {
+        if (!app.interacted) app.playing = true;
+      }, introFade ? VEIL_FADE_MS : 0);
   }
 
   // Hansen tree-cover-loss artifacts — fetched only on the deforestation page
@@ -117,6 +123,7 @@
   // the framing job, and a returning visitor shouldn't clear two doors before the
   // map. It stays reopenable via "?" on either archive (tab-aware copy).
   app.overlay = section === 'violence' && firstVisit ? 'welcome' : null;
+  let arriving = app.overlay === 'welcome'; // until that automatic showing closes
   function closeWelcome() {
     try {
       localStorage.setItem(WELCOME_KEY, '1');
@@ -124,10 +131,11 @@
       /* private mode — modal will show again next visit */
     }
     app.overlay = null;
-    // playback auto-start + the play-button hint are the violence-view arrival
-    // choreography; a "?"-opened modal on deforestation must not touch playback
-    if (app.tab !== 'deforestation') {
-      if (firstVisit) app.playHint = true;
+    // playback auto-start + the play-button hint are the first-visit arrival
+    // choreography; a "?"-opened modal must not touch playback on either archive
+    if (arriving) {
+      arriving = false;
+      app.playHint = true;
       app.playing = true;
     }
   }
@@ -241,11 +249,11 @@
   });
 </script>
 
-{#if munis && shapes && dataReady && !error}
+{#if munis && shapes && dataReady && !failed}
   <!-- mounts as soon as the data is in, so the map loads under the veil;
        `held` freezes the panels' entrance until the veil lifts -->
   <main bind:this={mainEl} class:held={!revealed} data-ready={revealed ? '' : undefined}>
-    <MapView {violence} {elections} {munis} {shapes} {deforestation} {stacked} {chrome} onready={reveal} />
+    <MapView {violence} {elections} {munis} {shapes} {deforestation} {stacked} {chrome} onready={reveal} onfail={() => (noMap = true)} />
 
     <!-- header + legend share one flex rail so the panel always flows below
          the header, whatever height the current language wraps to -->
@@ -395,14 +403,14 @@
      fade-to-black), lifted in one fade once the map is fully drawn -->
 <div
   class="veil"
-  class:lifted={revealed && !error}
+  class:lifted={revealed && !failed}
   class:instant={!introFade}
   role="status"
-  aria-hidden={revealed && !error}
+  aria-hidden={revealed && !failed}
 >
-  {#if error}
-    <span class="eyebrow">{t('load_error')}</span>
-    <p class="mono dim">{error}</p>
+  {#if failed}
+    <span class="eyebrow">{t(noMap ? 'map_error' : 'load_error')}</span>
+    <p class="mono dim reason">{noMap ? t('no_webgl') : error}</p>
   {:else}
     <div class="veil-msg">
       <span class="eyebrow">{isDeforestation ? t('def_eyebrow') : t('eyebrow')}</span>
@@ -450,6 +458,13 @@
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
+  }
+
+  .reason {
+    max-width: 44ch;
+    margin: 0;
+    padding: 0 20px;
+    line-height: 1.6;
   }
 
   .veil.instant {
@@ -683,9 +698,10 @@
        line the two texts collide, so only the credits link stays — it opens
        the modal that carries every source and license in full. */
     footer {
-      left: 4px;
+      left: 0;
       bottom: 0;
-      max-width: calc(100% - 270px);
+      padding-inline: 5px; /* "créditos y avisos" fits its 110px at 360 */
+      max-width: calc(100% - 250px);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -694,6 +710,24 @@
     footer .dim,
     footer .srcs {
       display: none;
+    }
+  }
+
+  /* narrow phones: the title column's longest word plus three buttons is wider
+     than the card (by 23px at 360, 8px at 375), so the buttons tighten */
+  @media (max-width: 400px) {
+    header {
+      padding-inline: 12px;
+    }
+
+    .head-row,
+    .hbtns {
+      gap: 4px;
+    }
+
+    .lang {
+      padding-inline: 5px;
+      letter-spacing: 0.04em;
     }
   }
 

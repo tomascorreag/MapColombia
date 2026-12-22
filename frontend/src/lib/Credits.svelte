@@ -1,5 +1,6 @@
 <script lang="ts">
   import { ui } from './i18n.svelte';
+  import { modal } from './modal';
 
   let { onclose }: { onclose: () => void } = $props();
 
@@ -16,6 +17,34 @@
     {
       es: '<strong>Elecciones</strong> — Resultados Electorales de Colombia, Centro de Estudios sobre Desarrollo Económico (CEDE), Universidad de los Andes. DOI <a href="https://doi.org/10.71590/R2KLKI" target="_blank" rel="noopener">10.71590/R2KLKI</a>, licencia <a href="https://creativecommons.org/publicdomain/zero/1.0/deed.es" target="_blank" rel="noopener">CC0 1.0</a>. Datos transformados por este proyecto.',
       en: '<strong>Elections</strong> — Resultados Electorales de Colombia, Centro de Estudios sobre Desarrollo Económico (CEDE), Universidad de los Andes. DOI <a href="https://doi.org/10.71590/R2KLKI" target="_blank" rel="noopener">10.71590/R2KLKI</a>, licensed <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0 1.0</a>. Data transformed by this project.',
+    },
+    {
+      es: '<strong>Pérdida de cobertura arbórea y cobertura del año 2000</strong> — Hansen, M. C., et al. (2013), Science 342:850-853; Hansen/UMD Global Forest Change <a href="https://storage.googleapis.com/earthenginepartners-hansen/GFC-2025-v1.13/download.html" target="_blank" rel="noopener">GFC-2025-v1.13</a> (2001–2025). Uso libre con cita. Datos transformados por este proyecto (remuestreo para visualización; hectáreas contadas de los píxeles de 30 m).',
+      en: '<strong>Tree-cover loss and year-2000 canopy</strong> — Hansen, M. C., et al. (2013), Science 342:850-853; Hansen/UMD Global Forest Change <a href="https://storage.googleapis.com/earthenginepartners-hansen/GFC-2025-v1.13/download.html" target="_blank" rel="noopener">GFC-2025-v1.13</a> (2001–2025). Freely available with citation. Data transformed by this project (resampled for display; hectares counted from the 30 m pixels).',
+    },
+    {
+      es: '<strong>Motores de pérdida</strong> — Sims, M., et al. (2025), «Global drivers of forest loss at 1 km resolution», Environmental Research Letters, DOI <a href="https://doi.org/10.1088/1748-9326/add606" target="_blank" rel="noopener">10.1088/1748-9326/add606</a> (WRI / Land & Carbon Lab / Google DeepMind). Licencia <a href="https://creativecommons.org/licenses/by/4.0/deed.es" target="_blank" rel="noopener">CC BY 4.0</a>.',
+      en: '<strong>Drivers of loss</strong> — Sims, M., et al. (2025), «Global drivers of forest loss at 1 km resolution», Environmental Research Letters, DOI <a href="https://doi.org/10.1088/1748-9326/add606" target="_blank" rel="noopener">10.1088/1748-9326/add606</a> (WRI / Land & Carbon Lab / Google DeepMind). Licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.',
+    },
+    {
+      es: '<strong>Cobertura del suelo</strong> — IDEAM, Coberturas de la Tierra (CORINE Land Cover adaptada para Colombia, 1:100.000), periodo 2022, vía SIAC. La fuente no publica una licencia explícita.',
+      en: '<strong>Land cover</strong> — IDEAM, Coberturas de la Tierra (CORINE Land Cover adapted for Colombia, 1:100,000), 2022 period, via SIAC. The source publishes no explicit license.',
+    },
+    {
+      es: '<strong>Coca</strong> — Densidad de cultivos de coca 2001–2023, UNODC-SIMCI / Observatorio de Drogas de Colombia, Ministerio de Justicia y del Derecho. Datos Abiertos Colombia <a href="https://www.datos.gov.co/Justicia-y-Derecho/Densidad-de-Cultivos-de-Coca-Subdirecci-n-Estrat-g/v3rx-q7t3" target="_blank" rel="noopener">v3rx-q7t3</a>. Licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0</a>.',
+      en: '<strong>Coca</strong> — Densidad de cultivos de coca 2001–2023, UNODC-SIMCI / Observatorio de Drogas de Colombia, Ministerio de Justicia y del Derecho. Datos Abiertos Colombia <a href="https://www.datos.gov.co/Justicia-y-Derecho/Densidad-de-Cultivos-de-Coca-Subdirecci-n-Estrat-g/v3rx-q7t3" target="_blank" rel="noopener">v3rx-q7t3</a>. Licensed <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>.',
+    },
+    {
+      es: '<strong>Inventario bovino</strong> — Censo Pecuario Nacional – Bovinos, 2022 y 2023, Instituto Colombiano Agropecuario (ICA). La fuente no publica una licencia explícita.',
+      en: '<strong>Cattle inventory</strong> — Censo Pecuario Nacional – Bovinos, 2022 and 2023, Instituto Colombiano Agropecuario (ICA). The source publishes no explicit license.',
+    },
+    {
+      es: '<strong>Áreas protegidas y reservas</strong> — <a href="https://runap.parquesnacionales.gov.co/cifras" target="_blank" rel="noopener">RUNAP</a> / SINAP, Parques Nacionales Naturales de Colombia; Reservas Forestales de Ley 2ª de 1959, SIAC / Ministerio de Ambiente (<a href="https://creativecommons.org/licenses/by/4.0/deed.es" target="_blank" rel="noopener">CC BY 4.0</a>).',
+      en: '<strong>Protected areas and reserves</strong> — <a href="https://runap.parquesnacionales.gov.co/cifras" target="_blank" rel="noopener">RUNAP</a> / SINAP, Parques Nacionales Naturales de Colombia; Forest Reserves of Ley 2ª de 1959, SIAC / Ministerio de Ambiente (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>).',
+    },
+    {
+      es: '<strong>Cifra oficial de deforestación</strong> — IDEAM / Presidencia de la República (2025-07-31), <a href="https://www.ideam.gov.co/sala-de-prensa/noticia/en-2024-colombia-consolido-la-segunda-cifra-de-deforestacion-mas-baja-en-de-la-historia" target="_blank" rel="noopener">cifra nacional 2024</a>.',
+      en: '<strong>Official deforestation figure</strong> — IDEAM / Presidencia de la República (2025-07-31), <a href="https://www.ideam.gov.co/sala-de-prensa/noticia/en-2024-colombia-consolido-la-segunda-cifra-de-deforestacion-mas-baja-en-de-la-historia" target="_blank" rel="noopener">2024 national figure</a>.',
     },
     {
       es: '<strong>Centroides municipales</strong> — "MinSalud Divipola - Municipios", Ministerio de Salud y Protección Social. Licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.es" target="_blank" rel="noopener">CC BY-SA 4.0</a>. Fuente: Portal de Datos Abiertos <a href="https://www.datos.gov.co" target="_blank" rel="noopener">www.datos.gov.co</a> (última consulta 2026-06-05). Datos transformados; el derivado se comparte bajo la misma licencia.',
@@ -53,8 +82,8 @@
       en: 'The party left–right scale is a preliminary scholarly classification produced by this project (one citation per party), pending review; method and coverage are published alongside every score.',
     },
     {
-      es: 'Proyecto independiente. No está afiliado al CNMH, al DANE, al CEDE/Universidad de los Andes ni a MinSalud, y ninguna de esas entidades avala esta visualización.',
-      en: 'Independent project. Not affiliated with CNMH, DANE, CEDE/Universidad de los Andes or MinSalud; none of those institutions endorses this visualization.',
+      es: 'Proyecto independiente. No está afiliado al CNMH, al DANE, al CEDE/Universidad de los Andes, a MinSalud, al IDEAM ni a ninguna otra fuente citada, y ninguna de esas entidades avala esta visualización.',
+      en: 'Independent project. Not affiliated with CNMH, DANE, CEDE/Universidad de los Andes, MinSalud, IDEAM or any other cited source; none of those institutions endorses this visualization.',
     },
   ];
 
@@ -79,6 +108,7 @@
 >
   <div
     class="ficha card"
+    use:modal
     role="dialog"
     aria-modal="true"
     tabindex="-1"

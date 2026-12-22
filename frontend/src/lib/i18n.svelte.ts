@@ -44,6 +44,11 @@ const dict: Record<string, { es: string; en: string }> = {
   tab_elections: { es: 'Elecciones', en: 'Elections' },
   loading: { es: 'Abriendo el archivo…', en: 'Opening the archive…' },
   load_error: { es: 'Error al cargar los datos', en: 'Failed to load data' },
+  map_error: { es: 'No se pudo abrir el mapa', en: 'The map could not be opened' },
+  no_webgl: {
+    es: 'El mapa necesita WebGL y este navegador no lo ofrece. Active la aceleración por hardware o pruebe con otro navegador.',
+    en: 'The map needs WebGL, which this browser is not providing. Turn on hardware acceleration or try another browser.',
+  },
 
   presidencia: { es: 'Presidencia', en: 'Presidency' },
   senado: { es: 'Senado', en: 'Senate' },
@@ -91,6 +96,7 @@ const dict: Record<string, { es: string; en: string }> = {
   municipality: { es: 'Municipio', en: 'Municipality' },
   modality: { es: 'Modalidad', en: 'Type' },
   victims: { es: 'Víctimas', en: 'Victims' },
+  victims_one: { es: 'Víctima', en: 'Victim' },
   responsible: { es: 'Presunto responsable', en: 'Alleged perpetrator' },
   participants: { es: 'Participantes', en: 'Participants' },
   initiative: { es: 'Iniciativa', en: 'Initiative' },
@@ -108,6 +114,8 @@ const dict: Record<string, { es: string; en: string }> = {
   // header count is time-anchored to the click-time timeline month (app.selectedDay)
   cases_through: { es: 'casos hasta', en: 'cases through' },
   cases_through_one: { es: 'caso hasta', en: 'case through' },
+  // the panel lists at most P.clickDepth of them
+  showing_newest: { es: 'Se muestran los más recientes:', en: 'Showing the most recent:' },
   record_no: { es: 'N.º', en: 'no.' },
   close: { es: 'Cerrar', en: 'Close' },
 
@@ -340,6 +348,10 @@ const dict: Record<string, { es: string; en: string }> = {
   },
   def_ideam_ref: { es: 'Referencia IDEAM (deforestación)', en: 'IDEAM reference (deforestation)' },
   def_hansen_series: { es: 'Hansen (pérdida de cobertura)', en: 'Hansen (tree-cover loss)' },
+  def_tiles_failed: {
+    es: 'No se pudo descargar la capa de pérdida: el mapa puede verse sin pérdida donde sí la hubo. Las cifras no dependen de ella.',
+    en: 'The loss layer could not be downloaded: the map may look intact where there was loss. The figures do not depend on it.',
+  },
   def_total_muni: { es: 'Pérdida acumulada', en: 'Cumulative loss' },
   def_loss_in: { es: 'Pérdida en', en: 'Loss in' },
   def_no_loss_muni: { es: 'Sin pérdida registrada', en: 'No recorded loss' },

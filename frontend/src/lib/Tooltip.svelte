@@ -14,18 +14,21 @@
     return () => document.removeEventListener('pointerover', clear);
   });
 
-  // keep the card inside the viewport
+  // Keep the card inside the viewport. Its height is measured: it runs from 2 short
+  // rows to 7 wrapping ones, and the fixed 180px this assumed put a busy point's
+  // card up to 200px below the fold.
+  let h = $state(0);
   const pos = $derived.by(() => {
     if (!app.hover) return null;
     const { x, y } = app.hover;
     const w = 280;
     const flipX = x + w + 24 > window.innerWidth;
-    const flipY = y + 180 > window.innerHeight;
+    // below the cursor, else above it, else wherever it fits (beside the cursor)
+    const below = y + 12;
+    const room = window.innerHeight - h - 8;
+    const top = below <= room ? below : y - h - 12 >= 8 ? y - h - 12 : room;
     // clamped: on a narrow viewport the flipped position can go negative
-    return {
-      left: Math.max(8, flipX ? x - w - 14 : x + 14),
-      top: Math.max(8, flipY ? y - 150 : y + 12),
-    };
+    return { left: Math.max(8, flipX ? x - w - 14 : x + 14), top: Math.max(8, top) };
   });
 </script>
 
@@ -34,6 +37,7 @@
     class="tooltip ficha"
     style:left="{pos.left}px"
     style:top="{pos.top}px"
+    bind:offsetHeight={h}
     style:--accent-c={app.hover.accent}
   >
     <div class="title">{app.hover.title}</div>

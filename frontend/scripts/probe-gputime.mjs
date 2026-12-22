@@ -5,7 +5,7 @@
 // numbers are not a target. Headed Chrome (headless WebGL is software-rendered;
 // the extension may be absent on some platforms — the script says so).
 //   node scripts/with-dev.mjs node scripts/probe-gputime.mjs [tier=high] [dsf=2]
-import { chromium } from 'playwright';
+import { chromium } from './browser.mjs';
 
 const argv = process.argv.slice(2);
 const tierArg = argv.find((a) => a.startsWith('tier='));

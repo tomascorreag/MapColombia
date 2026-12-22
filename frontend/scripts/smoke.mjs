@@ -4,7 +4,7 @@
 // human inspection and tolerate capture stalls (headless WebGL is software-
 // rendered, and a saturated raster thread can stall Chromium's capture for
 // tens of seconds).
-import { chromium } from 'playwright';
+import { chromium } from './browser.mjs';
 
 const BASE = process.env.SMOKE_URL ?? 'http://localhost:5199';
 const errors = [];

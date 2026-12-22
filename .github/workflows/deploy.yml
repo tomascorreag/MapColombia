@@ -38,8 +38,42 @@ jobs:
         with:
           path: frontend/dist
 
+  # Runs beside the build; a failure here blocks the deploy.
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+        working-directory: frontend
+      - name: Data tests
+        run: npm run test:data
+        working-directory: frontend
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - name: UI tests
+        run: npm run test:ui
+        working-directory: frontend
+      - name: Upload failure screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-test-failures
+          path: frontend/node_modules/.tmp/playwright
+          include-hidden-files: true # .tmp is a dot folder
+          if-no-files-found: ignore
+
   deploy:
-    needs: build
+    needs: [build, test]
     runs-on: ubuntu-latest
     environment:
       name: github-pages

@@ -108,6 +108,9 @@ type FireOpts = Partial<FireKnobs> & {
 // default tileBounds below makes a single full-country layer reproduce it identically.
 const COUNTRY_BOUNDS: Vec4 = [-80, 14, 14, -19]; // west, north, lngSpan, latSpan
 
+/** last loss-year code in the raster (2025); tests/data.test.mjs checks it against the data */
+export const LAST_LOSS_CODE = 25;
+
 const uniformBlock = /* glsl */ `\
 layout(std140) uniform lossUniforms {
   float maxYear;
@@ -223,7 +226,11 @@ const lossModule = {
     float _lat = loss.tileBounds.y + geometry.uv.y * loss.tileBounds.w;
     vec2 cuv = vec2((_lng - (-80.0)) / 14.0, (14.0 - _lat) / 19.0); // country-relative 0..1
     float burn  = vnoise(cuv * loss.noiseScale);           // smooth 0..1
-    float burnT = (ly - 1.0) + loss.jitter * burn;         // this pixel's ignition (years)
+    // The offset is capped so every cohort has fully arrived by the end of the window:
+    // uncapped, over half of the last year's pixels were due after the timeline ends
+    // and could never be shown.
+    float lag = min(loss.jitter, max(0.0, ${LAST_LOSS_CODE.toFixed(1)} - loss.fadeIn - (ly - 1.0)));
+    float burnT = (ly - 1.0) + lag * burn;                 // this pixel's ignition (years)
     // Reveal: the pixel dissolves in over fadeIn years once the playhead reaches burnT.
     // Deterministic in (burnT, maxYear) only — identical every frame at a given playhead.
     float reveal = smoothstep(burnT, burnT + max(loss.fadeIn, 0.05), loss.maxYear);

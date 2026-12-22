@@ -450,6 +450,14 @@ export function formatDay(day: number, lang: 'es' | 'en'): string | null {
   });
 }
 
+/** compact form for list rows ("23 dic 2002"): the long one took half the card */
+export function formatDayShort(day: number, lang: 'es' | 'en'): string | null {
+  if (day < 0) return null;
+  const d = new Date(EPOCH_MS + day * 86_400_000);
+  const month = d.toLocaleDateString(lang === 'es' ? 'es-CO' : 'en-GB', { timeZone: 'UTC', month: 'short' });
+  return `${d.getUTCDate()} ${month.replace('.', '')} ${d.getUTCFullYear()}`;
+}
+
 export function formatInt(n: number, lang: 'es' | 'en'): string {
   return n.toLocaleString(lang === 'es' ? 'es-CO' : 'en-US');
 }

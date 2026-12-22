@@ -1,5 +1,5 @@
 // Diagnostic: in-page FPS + long-task profile during memoria playback
-import { chromium } from 'playwright';
+import { chromium } from './browser.mjs';
 
 const browser = await chromium.launch({ headless: false });
 const page = await browser.newPage({ viewport: { width: 1500, height: 900 } });

@@ -8,7 +8,11 @@ import { t, type Lang } from './i18n.svelte';
 /** "{name}, {dept}" for a muni index, or the localized unknown label (0xFFFF). */
 export function muniLabel(munis: Munis, idx: number): string {
   if (idx === 0xffff) return t('unknown');
-  return `${munis.names[idx]}, ${munis.depts[idx]}`;
+  const name = munis.names[idx];
+  const dept = munis.depts[idx];
+  // Bogotá D.C. is its own department. Matched by name, not name === dept: Boyacá
+  // (Boyacá) is a real municipio inside a department of the same name.
+  return name === 'Bogotá D.C.' ? name : `${name}, ${dept}`;
 }
 
 // Group values that carry no attribution beyond the category (incl. gender

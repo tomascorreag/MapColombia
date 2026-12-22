@@ -10,7 +10,10 @@
     "prebuild": "npm run sync-data",
     "build": "vite build",
     "preview": "vite preview",
-    "check": "svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json"
+    "test": "npm run test:data && npm run test:ui",
+    "test:data": "node --test tests/data.test.mjs",
+    "test:ui": "playwright test",
+    "check": "svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json && tsc -p tsconfig.test.json"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.1.2",

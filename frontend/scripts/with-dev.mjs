@@ -48,7 +48,7 @@ let code = 1;
 try {
   await waitForServer();
   code = await new Promise((res) => {
-    const child = spawn(cmd, args, { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' && cmd !== 'node' && cmd !== process.execPath });
+    const child = spawn(cmd, args, { cwd: root, stdio: 'inherit', env: { SMOKE_URL: `http://localhost:${PORT}`, ...process.env }, shell: process.platform === 'win32' && cmd !== 'node' && cmd !== process.execPath });
     child.on('exit', (c) => res(c ?? 1));
     child.on('error', (e) => {
       console.error(e);

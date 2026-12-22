@@ -10,9 +10,9 @@
 //   3. the map overlay is dark off the country and paints the right archive's
 //      mark on each side of the seam
 //   4. the two ?section= doors still open
-import { chromium } from 'playwright';
+import { chromium } from './browser.mjs';
 
-const BASE = process.env.SMOKE_URL ?? 'http://localhost:5173';
+const BASE = process.env.SMOKE_URL ?? 'http://localhost:5199';
 const errors = [];
 const bad = [];
 

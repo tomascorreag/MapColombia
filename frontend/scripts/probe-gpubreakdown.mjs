@@ -3,7 +3,7 @@
 // screen or an FBO (mask / picking pass)). Also samples camera navigation
 // (drag pan + wheel zoom) so per-frame cost while moving is visible.
 //   node scripts/with-dev.mjs node scripts/probe-gpubreakdown.mjs [tier=high] [dsf=2] [date=2000-06-01]
-import { chromium } from 'playwright';
+import { chromium } from './browser.mjs';
 const argv = process.argv.slice(2);
 const tierArg = argv.find((a) => a.startsWith('tier='));
 const dsf = Number(argv.find((a) => a.startsWith('dsf='))?.split('=')[1] ?? 1);

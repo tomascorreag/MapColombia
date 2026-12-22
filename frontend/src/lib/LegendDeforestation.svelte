@@ -9,13 +9,14 @@
 
   const years = $derived(deforestation.years);
   const nat = $derived(deforestation.national);
-  // Continuous (float) index into `years`, clamped. Driving the bars/numbers off
-  // this instead of the floored defYear lets them glide as defPos advances
-  // (RAF playback + step="any" scrub) rather than jumping each integer year.
-  const fpos = $derived(
-    Math.min(Math.max(app.defPos, years[0]), years[years.length - 1]) - years[0]
+  // Years elapsed as a float, 0..years.length. Only the BARS glide with it; every
+  // figure is a whole-year sum for the year in its label (app.defYear). They used
+  // to glide too, which printed interpolated hectares as if they were the total
+  // for "2001–2010", and re-sorted and re-formatted every row on every frame.
+  const elapsed = $derived(
+    Math.min(Math.max(app.defPos - years[0] + 1, 0), years.length)
   );
-  const yearIdx = $derived(Math.min(Math.floor(fpos), years.length - 1));
+  const yearIdx = $derived(Math.min(app.defYear - years[0], years.length - 1));
   const cumulative = $derived(thru(nat));
 
   // Which lens drives the ranked list + the map spotlight. Default to the
@@ -28,21 +29,25 @@
   // which is cumulative up to defYear).
   let mode = $state<'year' | 'total'>('total');
 
-  // Single-year value, DISCRETE: the whole year holds its value and steps only at
-  // the year boundary (year mode should not glide mid-year — only accumulated
-  // mode interpolates).
+  // Single-year value: holds for the whole year, steps at the boundary.
   function atYear(arr: number[] | undefined): number {
     if (!arr || !arr.length) return 0;
     return arr[Math.min(yearIdx, arr.length - 1)] ?? 0;
   }
-  // Interpolated cumulative value through the fractional position: whole years up
-  // to floor(fpos) plus the in-progress fraction of the next year.
+  // Cumulative value through the labelled year, inclusive.
   function thru(arr: number[] | undefined): number {
-    if (!arr || !arr.length) return 0;
-    const w = Math.min(Math.floor(fpos), arr.length - 1);
+    if (!arr) return 0;
     let s = 0;
-    for (let k = 0; k <= w; k++) s += arr[k] ?? 0;
-    return s + (arr[w + 1] ?? 0) * (fpos - w);
+    for (let k = 0; k <= yearIdx; k++) s += arr[k] ?? 0;
+    return s;
+  }
+  // Bar length only: the years elapsed plus the fraction of the one in progress.
+  function gliding(arr: number[] | undefined): number {
+    if (!arr) return 0;
+    const w = Math.floor(elapsed);
+    let s = 0;
+    for (let k = 0; k < w; k++) s += arr[k] ?? 0;
+    return s + (arr[w] ?? 0) * (elapsed - w);
   }
   // Row value: cumulative (total) or single-year, per the mode toggle.
   function val(arr: number[] | undefined): number {
@@ -55,6 +60,7 @@
     label: string;
     color: string;
     ha: number;
+    series: number[] | undefined;
   };
 
   // WRI/GDM drivers, ranked by THIS year's incidence (re-orders as you scrub).
@@ -66,6 +72,7 @@
         label: ui.lang === 'es' ? d.label_es : d.label_en,
         color: DRIVER_COLORS[d.code] ?? 'rgb(232,130,30)',
         ha: val(deforestation.loss_by_driver[String(d.code)]),
+        series: deforestation.loss_by_driver[String(d.code)],
       }))
       .sort((a, b) => b.ha - a.ha)
   );
@@ -83,6 +90,7 @@
         label: ui.lang === 'es' ? k.label_es : k.label_en,
         color: AG_KIND_COLORS[k.code] ?? 'rgb(222,170,92)',
         ha: val(deforestation.loss_by_agkind[String(k.code)]),
+        series: deforestation.loss_by_agkind[String(k.code)],
       }))
       .sort((a, b) => b.ha - a.ha)
   );
@@ -96,6 +104,7 @@
         label: ui.lang === 'es' ? c.label_es : c.label_en,
         color: LEGALITY_COLORS[c.code] ?? 'rgb(141,143,148)',
         ha: val(deforestation.loss_by_legality[String(c.code)]),
+        series: deforestation.loss_by_legality[String(c.code)],
       }))
       .sort((a, b) => b.ha - a.ha)
   );
@@ -148,7 +157,7 @@
   // applied by the GPU to the already-rasterised bar each composite frame — it can't
   // be starved, so the bar tracks the figure live.
   function barScale(r: Row): string {
-    return `scaleX(${Math.max(0, r.ha / barMax)})`;
+    return `scaleX(${(mode === 'total' ? gliding(r.series) : r.ha) / barMax})`;
   }
 
   // The DOM keeps a STABLE order (by key); each row is slid to its current rank
@@ -265,6 +274,10 @@
       <span class="v">{formatInt(Math.round(cumulative), ui.lang)} {t('def_hectares')}</span>
     </li>
   </ul>
+
+  {#if app.defTilesFailed}
+    <p class="note mono callout" role="status">{t('def_tiles_failed')}</p>
+  {/if}
 
   <p class="note mono ref">
     {t('def_ideam_ref')}:

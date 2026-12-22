@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { ViolenceData, ElectionsData, DeforestationData } from './data';
   import { MAX_DAY, formatMonthYear, yearProgress } from './memoria';
-  import { app } from './state.svelte';
+  import { app, DEF_FIRST_YEAR } from './state.svelte';
   import { t, ui, electionLabel } from './i18n.svelte';
   import { formatInt } from './data';
 
@@ -22,10 +22,13 @@
   const defNatMax = $derived(
     deforestation ? Math.max(1, ...deforestation.national) : 1
   );
-  const defYearMin = $derived(deforestation ? deforestation.years[0] : 2001);
+  const defYearMin = $derived(deforestation ? deforestation.years[0] : DEF_FIRST_YEAR);
   const defYearMax = $derived(
     deforestation ? deforestation.years[deforestation.years.length - 1] : 2024
   );
+  // the scrub starts one below the first year (= its start; see app.defPos), so N
+  // years span N units and the thumb sits exactly at the histogram's fill edge
+  const defPosMin = $derived(defYearMin - 1);
 
   const yearMin = $derived(violence?.meta.yearMin ?? 1958);
   const yearMax = $derived(violence?.meta.yearMax ?? 2026);
@@ -63,7 +66,7 @@
       const dt = Math.min(now - last, 100) / 1000;
       last = now;
       const next = app.defPos + dt * DEF_RATE;
-      app.defPos = next > defYearMax ? defYearMin : next;
+      app.defPos = next > defYearMax ? defPosMin : next;
       raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
@@ -119,9 +122,21 @@
     { v: 720, label: '4×' },
   ];
 
-  // First timeline interaction this session: drops the attention pulse on the
-  // play button and the one-time "press play" hint armed by the welcome modal.
-  let interacted = $state(false);
+  function togglePlay() {
+    app.interacted = true;
+    // playback stops at the window end, so Play there starts over (it used to
+    // stop again on its first frame: a dead button)
+    if (!app.playing && app.tab === 'memoria' && app.mday >= MAX_DAY) app.mday = 0;
+    app.playing = !app.playing;
+  }
+  function scrubbed() {
+    app.interacted = true;
+    app.playing = false;
+  }
+
+  // year labels sit under their own histogram bar
+  const AXIS_YEARS = [1975, 1990, 2005];
+  const axisLeft = (y: number) => `${((y - yearMin + 0.5) / nYears) * 100}%`;
 
   // keyboard steps for the day slider: ±1 day per keypress over a 25k-day range
   // is unusable — arrows move a month, PageUp/Down a year
@@ -140,9 +155,28 @@
     else if (ev.key === 'End') next = MAX_DAY;
     if (next === null) return;
     ev.preventDefault();
-    interacted = true;
-    app.playing = false;
+    scrubbed();
     app.mday = Math.max(0, Math.min(MAX_DAY, next));
+  }
+
+  // step="any" is for the pointer; natively it makes an arrow key move 1% of the
+  // range (a quarter of a year). Keys land on whole years instead.
+  function defKeys(ev: KeyboardEvent) {
+    const p = app.defPos;
+    const to: Record<string, number> = {
+      ArrowLeft: Math.ceil(p) - 1,
+      ArrowDown: Math.ceil(p) - 1,
+      ArrowRight: Math.floor(p) + 1,
+      ArrowUp: Math.floor(p) + 1,
+      PageDown: Math.ceil(p) - 5,
+      PageUp: Math.floor(p) + 5,
+      Home: defYearMin,
+      End: defYearMax,
+    };
+    if (!(ev.key in to)) return;
+    ev.preventDefault();
+    scrubbed();
+    app.defPos = Math.max(defYearMin, Math.min(defYearMax, to[ev.key]));
   }
 </script>
 
@@ -166,11 +200,8 @@
     <div class="readout">
       <button
         class="play mono"
-        class:beckon={!interacted && !app.playing}
-        onclick={() => {
-          interacted = true;
-          app.playing = !app.playing;
-        }}
+        class:beckon={!app.interacted && !app.playing}
+        onclick={togglePlay}
         aria-label={app.playing ? t('pause') : t('play')}
         title={app.playing ? t('pause') : t('play')}
       >
@@ -181,7 +212,7 @@
       <span class="yeardial" aria-hidden="true">
         <span class="yearfill" style:width="{yearProgress(app.mday).frac * 100}%"></span>
       </span>
-      {#if app.playHint && !interacted && !app.playing}
+      {#if app.playHint && !app.interacted && !app.playing}
         <span class="hint mono">{t('hint_play')}</span>
       {/if}
       <span class="speeds mono" role="group" aria-label={t('speed')}>
@@ -217,25 +248,22 @@
         max={MAX_DAY}
         step="1"
         bind:value={app.mday}
-        oninput={() => {
-          interacted = true;
-          app.playing = false;
-        }}
+        oninput={scrubbed}
         onkeydown={mdayKeys}
         aria-label={t('date')}
         aria-valuetext={formatMonthYear(app.mday, ui.lang)}
       />
       <div class="axis mono dim" aria-hidden="true">
-        <span>{yearMin}</span><span>1975</span><span>1990</span><span>2005</span><span
-          >{yearMax}</span
-        >
+        <span>{yearMin}</span>
+        {#each AXIS_YEARS as y (y)}<span class="at" style:left={axisLeft(y)}>{y}</span>{/each}
+        <span>{yearMax}</span>
       </div>
     </div>
   {:else if app.tab === 'deforestation'}
     <div class="readout">
       <button
         class="play mono"
-        onclick={() => (app.playing = !app.playing)}
+        onclick={togglePlay}
         aria-label={app.playing ? t('pause') : t('play')}
         title={app.playing ? t('pause') : t('play')}
       >
@@ -272,11 +300,12 @@
       <input
         class="slider"
         type="range"
-        min={defYearMin}
+        min={defPosMin}
         max={defYearMax}
         step="any"
         bind:value={app.defPos}
-        oninput={() => (app.playing = false)}
+        oninput={scrubbed}
+        onkeydown={defKeys}
         aria-label={t('year')}
         aria-valuetext={String(app.defYear)}
       />
@@ -478,6 +507,15 @@
     font-size: 9px;
     margin-top: 2px;
     letter-spacing: 0.1em;
+  }
+
+  .axis {
+    position: relative;
+  }
+
+  .axis .at {
+    position: absolute;
+    transform: translateX(-50%);
   }
 
   .elections-strip {
