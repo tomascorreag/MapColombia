@@ -78,6 +78,17 @@ export async function scrub(page: Page, value: number) {
   }, value);
 }
 
+/** Take the page's clock: timers and animation frames then run only when the
+ * returned function is called, one frame per call, however slowly the machine
+ * paints. (A hosted runner needs seconds per map frame, and playback advances at
+ * most 100 ms per frame, so waiting for it in real time is a race.) */
+export async function holdClock(page: Page) {
+  const t = Date.now();
+  await page.clock.install({ time: t });
+  await page.clock.pauseAt(t + 60_000);
+  return (ms = 100) => page.clock.fastForward(ms);
+}
+
 export const sliderValue = (page: Page) =>
   page.locator('.timebar input[type="range"]').evaluate((el) => Number((el as HTMLInputElement).value));
 

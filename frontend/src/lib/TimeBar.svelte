@@ -53,6 +53,12 @@
   });
   const maHistMax = $derived(Math.max(1, ...maHist));
 
+  // Seconds to advance for one frame. Capped at 100 ms so a stalled tab resumes
+  // smoothly. Never negative: a rAF timestamp is when the frame was due, and on an
+  // overloaded machine that is earlier than the click that started playback, which
+  // used to send the timeline backwards.
+  const frameSeconds = (ms: number) => Math.max(0, Math.min(ms, 100)) / 1000;
+
   // deforestation playback: continuous time via rAF so the loss raster dissolves
   // in and the playhead glides, instead of jumping a whole year per tick. Loops
   // back to the start once the present is reached (an exploration, not a memorial).
@@ -62,8 +68,7 @@
     let raf = 0;
     let last = performance.now();
     const step = (now: number) => {
-      // cap the per-tick advance so a stalled tab resumes smoothly, never lurching
-      const dt = Math.min(now - last, 100) / 1000;
+      const dt = frameSeconds(now - last);
       last = now;
       const next = app.defPos + dt * DEF_RATE;
       app.defPos = next > defYearMax ? defPosMin : next;
@@ -101,10 +106,10 @@
     let raf = 0;
     let last = performance.now();
     const step = (now: number) => {
-      // cap the per-tick advance at 100 ms of real time: on a machine that
+      // the 100 ms cap: on a machine that
       // can't hold 10 fps, sim time slows down rather than lurching years
       // ahead in invisible jumps (a memorial must not skip eras silently)
-      app.mday = Math.min(MAX_DAY, app.mday + (Math.min(now - last, 100) / 1000) * app.mspeed);
+      app.mday = Math.min(MAX_DAY, app.mday + frameSeconds(now - last) * app.mspeed);
       last = now;
       if (app.mday >= MAX_DAY) {
         app.playing = false;

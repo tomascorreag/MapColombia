@@ -1,4 +1,4 @@
-import { test, expect, open, pause, scrub, sliderValue, playButton, project, artifact, num, painted, OPEN_MAP } from './fixtures';
+import { test, expect, open, pause, scrub, sliderValue, playButton, holdClock, project, artifact, num, painted, OPEN_MAP } from './fixtures';
 
 interface Def {
   years: number[];
@@ -29,26 +29,18 @@ test('starts by itself, with no welcome modal', async ({ page }) => {
 test('playback shows the last year for a whole year, then loops', async ({ page }) => {
   await open(page, 'deforestation');
   await scrub(page, 2023.9);
-  await playButton(page).click();
-  // How much of the slider each year label covers, sampled per frame until it has
-  // wrapped to 2001. Slider units, not milliseconds: playback slows down on a machine that
-  // cannot hold 10 fps (a CI runner with software WebGL), the axis does not.
-  const span = await page.evaluate(async () => {
-    const seen: Record<string, [number, number]> = {};
-    const t0 = performance.now();
-    while (performance.now() - t0 < 25_000) {
-      await new Promise(requestAnimationFrame);
-      const y = document.querySelector('.timebar .year')!.textContent!.trim();
-      const at = Number(document.querySelector<HTMLInputElement>('.timebar input[type="range"]')!.value);
-      const s = (seen[y] ??= [at, at]);
-      s[1] = at;
-      if (y === '2001') break;
-    }
-    return Object.fromEntries(Object.entries(seen).map(([y, [a, b]]) => [y, b - a]));
-  });
-  // a full year is 1; a frame at either end may be missed (at most 0.16 each)
-  expect(span['2025']).toBeGreaterThan(0.6);
-  expect(span).toHaveProperty('2001'); // it looped
+  const tick = await holdClock(page);
+  await playButton(page).press('Enter');
+  // how much of the slider each year label covers, from here to past the wrap
+  const seen: Record<number, number[]> = {};
+  for (let i = 0; i < 10; i++) {
+    await tick(); // 0.16 of a year
+    (seen[await label(page)] ??= []).push(await sliderValue(page));
+  }
+  const of2025 = seen[2025] ?? [];
+  // a full year is 1, less up to one step at either end
+  expect(Math.max(...of2025) - Math.min(...of2025)).toBeGreaterThan(0.7);
+  expect(Object.keys(seen)).toEqual(['2001', '2025']); // looped, nothing in between
 });
 
 for (const pos of [2001, 2010, 2010.5, 2016.9, 2025]) {

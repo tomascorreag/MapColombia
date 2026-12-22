@@ -1,4 +1,4 @@
-import { test, expect, open, pause, scrub, sliderValue, playButton, isPlaying, project, artifact, dayOf, num } from './fixtures';
+import { test, expect, open, pause, scrub, sliderValue, playButton, isPlaying, holdClock, project, artifact, dayOf, num } from './fixtures';
 
 const MAX_DAY = dayOf(2026, 12, 31);
 // Soacha: dense in every decade, and clear of the panels at 1500x900
@@ -34,31 +34,56 @@ test('reopening the welcome modal leaves a paused map paused', async ({ page }) 
 test('play works again once the timeline has ended', async ({ page }) => {
   await open(page, 'violence');
   await scrub(page, MAX_DAY - 20);
-  await playButton(page).click();
+  const tick = await holdClock(page);
+  // Enter, not a click: a click waits for painted frames, and this is the
+  // heaviest scene there is (every event on the map)
+  await playButton(page).press('Enter');
+  await tick();
+  expect(await sliderValue(page)).toBe(MAX_DAY - 2); // 180 days/s
   // stops at the end by itself: a memorial does not loop
-  await expect.poll(() => sliderValue(page)).toBe(MAX_DAY);
+  await tick();
+  await tick();
+  expect(await sliderValue(page)).toBe(MAX_DAY);
   await expect(playButton(page)).toHaveAttribute('aria-label', 'Reproducir');
-  await playButton(page).click();
-  await page.waitForTimeout(500);
+  await playButton(page).press('Enter');
+  await tick();
   expect(await isPlaying(page)).toBe(true);
-  expect(await sliderValue(page)).toBeLessThan(dayOf(1960));
+  expect(await sliderValue(page)).toBe(18); // from 1958 again
+});
+
+test('play never steps the timeline back when the browser is running late', async ({ page }) => {
+  await open(page, 'violence');
+  await pause(page);
+  await scrub(page, dayOf(1980));
+  const tick = await holdClock(page);
+  // a frame that was due half a second before the key press
+  await page.evaluate(() => {
+    const raf = window.requestAnimationFrame;
+    window.requestAnimationFrame = (cb) => raf((t) => cb(t - 500));
+  });
+  await playButton(page).press('Enter');
+  await tick();
+  expect(await sliderValue(page)).toBe(dayOf(1980));
+  await tick();
+  expect(await sliderValue(page)).toBe(dayOf(1980) + 18);
 });
 
 test('speed buttons change the playback rate', async ({ page }) => {
   await open(page, 'violence');
-  const rate = async () => {
+  await pause(page);
+  await scrub(page, dayOf(1980));
+  const tick = await holdClock(page);
+  await playButton(page).press('Enter');
+  const step = async () => {
+    await tick();
     const a = await sliderValue(page);
-    const t = Date.now();
-    await page.waitForTimeout(1000);
-    return ((await sliderValue(page)) - a) / ((Date.now() - t) / 1000);
+    await tick();
+    return (await sliderValue(page)) - a;
   };
-  await expect(playButton(page)).toHaveAttribute('aria-label', 'Pausa');
-  const one = await rate();
-  await page.getByRole('button', { name: '4×' }).click();
+  expect(await step()).toBe(18); // 1x: 180 days/s
+  await page.getByRole('button', { name: '4×' }).press('Enter');
   await expect(page.getByRole('button', { name: '4×' })).toHaveAttribute('aria-pressed', 'true');
-  const four = await rate();
-  expect(four / one).toBeGreaterThan(2.5);
-  expect(four / one).toBeLessThan(6);
+  expect(await step()).toBe(72);
 });
 
 test('day slider: arrows step a month, PageUp a year, Home/End the ends', async ({ page }) => {
